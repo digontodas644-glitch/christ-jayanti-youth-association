@@ -24,7 +24,8 @@
         .input-group label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.9em; }
         .input-group input, .input-group select { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; }
         .btn { display: block; width: 100%; padding: 12px; background-color: var(--secondary); color: white; border: none; border-radius: 4px; font-size: 1em; font-weight: 600; cursor: pointer; margin-top: 10px; }
-        .btn-danger { background-color: var(--danger); width: auto; padding: 5px 10px; font-size: 0.85em; margin-top: 0; }
+        .btn-danger { background-color: var(--danger); width: auto; padding: 5px 10px; font-size: 0.85em; margin-top: 0; display: inline-block; }
+        .btn-success { background-color: var(--success); width: auto; padding: 5px 10px; font-size: 0.85em; margin-top: 0; display: inline-block; margin-right: 5px; }
         .toggle-link { display: block; margin-top: 15px; color: var(--secondary); cursor: pointer; font-size: 0.9em; text-decoration: underline; }
         .hidden { display: none !important; }
         .menu-wrapper { display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 5px; }
@@ -73,7 +74,7 @@
                 <label>মোবাইল নম্বর</label>
                 <input type="tel" id="register-phone" placeholder="01XXXXXXXXX" required>
             </div>
-            <button type="submit" class="btn">নতুন অ্যাকাউন্ট তৈরি করুন</button>
+            <button type="submit" class="btn">নতুন অ্যাকাউন্টের আবেদন করুন</button>
         </form>
 
         <span class="toggle-link" id="toggle-auth">নতুন অ্যাকাউন্ট তৈরি করুন</span>
@@ -95,6 +96,7 @@
 
         <div class="menu-wrapper hide-on-print">
             <button class="menu-btn active" onclick="switchSection('members', this)">সদস্য তালিকা</button>
+            <button class="menu-btn admin-only" onclick="switchSection('pending-members', this)">অপেক্ষমান আবেদন (<span id="pending-count">0</span>)</button>
             <button class="menu-btn" onclick="switchSection('pres-sec-fund', this)">সভাপতি/সেক্রেটারি তহবিল</button>
             <button class="menu-btn" onclick="switchSection('comm-fund', this)">কমিটি তহবিল</button>
             <button class="menu-btn" onclick="switchSection('sub-status', this)">সভ্য চাঁদা</button>
@@ -129,6 +131,22 @@
                     </tr>
                 </thead>
                 <tbody id="members-body"></tbody>
+            </table>
+        </div>
+
+        <!-- Section: Pending Members (Admin Only) -->
+        <div id="section-pending-members" class="content-section hidden">
+            <h3>অপেক্ষমান সদস্য আবেদন</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>নাম</th>
+                        <th>মোবাইল নম্বর</th>
+                        <th>পদবি</th>
+                        <th>অপশন</th>
+                    </tr>
+                </thead>
+                <tbody id="pending-members-body"></tbody>
             </table>
         </div>
 
@@ -351,7 +369,19 @@
                 if (error) {
                     alert('সার্ভার এরর: ' + error.message);
                 } else if (!data) {
-                    alert('সদস্য খুঁজে পাওয়া যায়নি। অনুগ্রহ করে সঠিক মোবাইল নম্বর দিন অথবা নতুন অ্যাকাউন্ট তৈরি করুন।');
+                    // পেন্ডিং টেবিলে আছে কিনা চেক করা
+                    const { data: pendingData } = await supabaseClient
+                        .from('pending_members')
+                        .select('*')
+                        .eq('phone', phone)
+                        .limit(1)
+                        .maybeSingle();
+
+                    if (pendingData) {
+                        alert('আপনার অ্যাকাউন্টটি এখনো অ্যাডমিন অনুমোদনের অপেক্ষায় রয়েছে। অনুমোদিত হলে লগইন করতে পারবেন।');
+                    } else {
+                        alert('সদস্য খুঁজে পাওয়া যায়নি। অনুগ্রহ করে সঠিক মোবাইল নম্বর দিন অথবা নতুন অ্যাকাউন্টের আবেদন করুন।');
+                    }
                 } else {
                     currentUser = data;
                     localStorage.setItem('kjys_user', JSON.stringify(data));
@@ -365,41 +395,54 @@
             }
         });
 
+        // রেজিস্ট্রেশন ফর্ম সাবমিট -> pending_members টেবিলে যাবে
         document.getElementById('register-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const name = document.getElementById('register-name').value.trim();
             const phone = normalizePhone(document.getElementById('register-phone').value.trim());
-            const role = 'সাধারণ সদস্য'; // পদবি ফিল্ড সরানোর পর ডিফল্ট পদবি
+            const role = 'সাধারণ সদস্য';
 
             try {
-                // আগে থেকে এই নম্বরে অ্যাকাউন্ট আছে কিনা চেক করা
-                const { data: existing } = await supabaseClient
+                // ১. মূল members টেবিলে আগে থেকেই আছে কিনা চেক
+                const { data: existingMember } = await supabaseClient
                     .from('members')
                     .select('*')
                     .eq('phone', phone)
                     .limit(1)
                     .maybeSingle();
 
-                if (existing) {
-                    alert('এই মোবাইল নম্বর দিয়ে আগেই অ্যাকাউন্ট তৈরি করা আছে। দয়া করে লগইন করুন।');
+                if (existingMember) {
+                    alert('এই মোবাইল নম্বর দিয়ে আগেই অ্যাকাউন্ট অনুমোদিত আছে। দয়া করে লগইন করুন।');
                     return;
                 }
 
-                const { data, error } = await supabaseClient
-                    .from('members')
-                    .insert([{ name, phone, role }])
-                    .select()
-                    .single();
+                // ২. pending_members টেবিলে আগেই আবেদন করা আছে কিনা চেক
+                const { data: existingPending } = await supabaseClient
+                    .from('pending_members')
+                    .select('*')
+                    .eq('phone', phone)
+                    .limit(1)
+                    .maybeSingle();
+
+                if (existingPending) {
+                    alert('এই মোবাইল নম্বর দিয়ে আগেই আবেদন করা হয়েছে। অ্যাডমিন অনুমোদনের জন্য অপেক্ষা করুন।');
+                    return;
+                }
+
+                // ৩. pending_members টেবিলে তথ্য জমা দেওয়া
+                const { error } = await supabaseClient
+                    .from('pending_members')
+                    .insert([{ name, phone, role }]);
 
                 if (error) {
-                    alert('অ্যাকাউন্ট তৈরি করতে সমস্যা হয়েছে: ' + error.message);
+                    alert('আবেদন জমা দিতে সমস্যা হয়েছে: ' + error.message);
                 } else {
-                    currentUser = data;
-                    localStorage.setItem('kjys_user', JSON.stringify(data));
-                    isAdmin = checkIsAdmin(phone);
-                    updateUserStatusBar();
-                    hideAdminElements();
-                    showApp();
+                    alert('আপনার নিবন্ধন আবেদন সফলভাবে জমা হয়েছে! অ্যাডমিন অনুমোদন করলে আপনি লগইন করতে পারবেন।');
+                    document.getElementById('register-form').reset();
+                    // লগইন ফর্মে ফিরিয়ে আনা
+                    document.getElementById('login-form').classList.remove('hidden');
+                    document.getElementById('register-form').classList.add('hidden');
+                    document.getElementById('toggle-auth').innerText = 'নতুন অ্যাকাউন্ট তৈরি করুন';
                 }
             } catch (err) {
                 alert('ইন্টারনেট বা সার্ভার সংযোগে সমস্যা হচ্ছে: ' + err.message);
@@ -444,6 +487,7 @@
             document.querySelectorAll('.menu-btn').forEach(btn => btn.classList.remove('active'));
             if (btnEl) btnEl.classList.add('active');
 
+            if (sectionId === 'pending-members') fetchPendingMembers();
             if (sectionId === 'pres-sec-fund') fetchFunds('ps_fund');
             if (sectionId === 'comm-fund') fetchFunds('comm_fund');
             if (sectionId === 'sub-status') fetchSubscriptions();
@@ -454,11 +498,68 @@
         // Data Fetching & Rendering
         async function fetchData() {
             fetchMembers();
+            if (isAdmin) fetchPendingMembers();
             fetchNotice();
             fetchFunds('ps_fund');
             fetchFunds('comm_fund');
             fetchSubscriptions();
             fetchRegistrations();
+        }
+
+        // Pending Members (Admin Approval)
+        async function fetchPendingMembers() {
+            if (!isAdmin) return;
+            const { data, error } = await supabaseClient.from('pending_members').select('*').order('created_at', { ascending: true });
+            if (!error && data) {
+                document.getElementById('pending-count').innerText = data.length;
+                const tbody = document.getElementById('pending-members-body');
+                tbody.innerHTML = '';
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">কোনো অপেক্ষমান আবেদন নেই</td></tr>';
+                    return;
+                }
+                data.forEach(p => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${p.name}</td>
+                        <td>${p.phone}</td>
+                        <td>${p.role || 'সাধারণ সদস্য'}</td>
+                        <td>
+                            <button class="btn btn-success" onclick="approveMember('${p.id}', '${p.name}', '${p.phone}', '${p.role || 'সাধারণ সদস্য'}')">অনুমোদন</button>
+                            <button class="btn btn-danger" onclick="rejectMember('${p.id}')">বাতিল</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        async function approveMember(id, name, phone, role) {
+            if (!requireAdmin()) return;
+            // ১. মূল members টেবিলে যুক্ত করা
+            const { error: insertError } = await supabaseClient
+                .from('members')
+                .insert([{ name, phone, role }]);
+
+            if (insertError) {
+                alert('অনুমোদন দিতে সমস্যা হয়েছে: ' + insertError.message);
+                return;
+            }
+
+            // ২. pending_members টেবিল থেকে মুছে ফেলা
+            await supabaseClient.from('pending_members').delete().eq('id', id);
+
+            alert(`${name}-কে সদস্য হিসেবে অনুমোদন দেওয়া হয়েছে!`);
+            fetchPendingMembers();
+            fetchMembers();
+        }
+
+        async function rejectMember(id) {
+            if (!requireAdmin()) return;
+            if (!confirm('আপনি কি এই আবেদনটি বাতিল করতে চান?')) return;
+            const { error } = await supabaseClient.from('pending_members').delete().eq('id', id);
+            if (error) alert('বাতিল করা যায়নি: ' + error.message);
+            else fetchPendingMembers();
         }
 
         // Members
@@ -601,7 +702,7 @@
             if (!error) fetchSubscriptions();
         }
 
-        // Registration List (অটো সিরিয়াল ১, ২, ৩...)
+        // Registration List (অটো সিরিয়াল ১, ২, ৩...)
         function toBanglaNumber(num) {
             const banglaDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
             return String(num).replace(/\d/g, d => banglaDigits[d]);
@@ -683,6 +784,9 @@
             supabaseClient.channel('members:realtime')
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => {
                     fetchMembers();
+                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'pending_members' }, () => {
+                    if (isAdmin) fetchPendingMembers();
                 })
                 .subscribe();
         }
