@@ -24,7 +24,7 @@
         .input-group label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.9em; }
         .input-group input, .input-group select { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; }
         .btn { display: block; width: 100%; padding: 12px; background-color: var(--secondary); color: white; border: none; border-radius: 4px; font-size: 1em; font-weight: 600; cursor: pointer; margin-top: 10px; }
-        .btn-danger { background-color: var(--danger); width: auto; padding: 5px 10px; font-size: 0.85em; }
+        .btn-danger { background-color: var(--danger); width: auto; padding: 5px 10px; font-size: 0.85em; margin-top: 0; }
         .toggle-link { display: block; margin-top: 15px; color: var(--secondary); cursor: pointer; font-size: 0.9em; text-decoration: underline; }
         .hidden { display: none !important; }
         .menu-wrapper { display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 5px; }
@@ -73,7 +73,6 @@
                 <label>মোবাইল নম্বর</label>
                 <input type="tel" id="register-phone" placeholder="01XXXXXXXXX" required>
             </div>
-            
             <button type="submit" class="btn">নতুন অ্যাকাউন্ট তৈরি করুন</button>
         </form>
 
@@ -91,8 +90,7 @@
         </div>
 
         <div id="notice-banner" class="notice-banner hide-on-print">
-            <strong>বিজ্ঞপ্তি:</strong> <span id="notice-text">প্রাক-বড়দিন উদযাপন ১৮ ডিসেম্বর
-২০২৬. শুক্রবার</span>
+            <strong>বিজ্ঞপ্তি:</strong> <span id="notice-text">প্রাক-বড়দিন উদযাপন ১৮ ডিসেম্বর ২০২৬. শুক্রবার</span>
         </div>
 
         <div class="menu-wrapper hide-on-print">
@@ -100,6 +98,7 @@
             <button class="menu-btn" onclick="switchSection('pres-sec-fund', this)">সভাপতি/সেক্রেটারি তহবিল</button>
             <button class="menu-btn" onclick="switchSection('comm-fund', this)">কমিটি তহবিল</button>
             <button class="menu-btn" onclick="switchSection('sub-status', this)">সভ্য চাঁদা</button>
+            <button class="menu-btn" onclick="switchSection('registration-list', this)">নিবন্ধন</button>
         </div>
 
         <!-- Section 1: Members List -->
@@ -126,7 +125,8 @@
                         <th>নাম</th>
                         <th>পদবি</th>
                         <th>মোবাইল নম্বর</th>
-                        
+                        <th class="admin-only hide-on-print">অপশন</th>
+                    </tr>
                 </thead>
                 <tbody id="members-body"></tbody>
             </table>
@@ -231,6 +231,39 @@
             </div>
         </div>
 
+        <!-- Section 5: Registration (নিবন্ধন) -->
+        <div id="section-registration-list" class="content-section hidden">
+            <h3>নিবন্ধন তালিকা</h3>
+            <button class="btn hide-on-print" onclick="downloadPDF('নিবন্ধন তালিকা')" style="width: auto; margin-bottom: 15px;">PDF ডাউনলোড করুন</button>
+
+            <div class="admin-form-box hide-on-print" style="background: #f8fafc; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+                <h4>নতুন নিবন্ধন যোগ করুন</h4>
+                <div class="input-group">
+                    <input type="text" id="reg-entry-name" placeholder="নাম লিখুন">
+                </div>
+                <div class="input-group">
+                    <input type="number" id="reg-entry-amount" placeholder="টাকার পরিমাণ">
+                </div>
+                <button class="btn" onclick="addRegistrationEntry()">নিবন্ধন জমা দিন</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">ক্রমিক নং</th>
+                        <th>নাম</th>
+                        <th>টাকার পরিমাণ</th>
+                        <th class="admin-only hide-on-print">অপশন</th>
+                    </tr>
+                </thead>
+                <tbody id="reg-list-body"></tbody>
+            </table>
+            <div class="total-bar">
+                <span>মোট নিবন্ধন টাকা:</span>
+                <span id="reg-total">0</span>
+            </div>
+        </div>
+
         <!-- Notice Board Admin Control -->
         <div class="admin-form-box hide-on-print" style="background: #fff1f2; padding: 15px; border-radius: 4px; margin-top: 30px; border: 1px solid #fecdd3;">
             <h4>বিজ্ঞপ্তি আপডেট (অ্যাডমিন)</h4>
@@ -249,7 +282,7 @@
         const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_MO-v1PRyeAWWkKbsn4NCbA_vXMdAF2o';
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
-        // এখানে ৩ জন অ্যাডমিনের মোবাইল নম্বর দিন (শুধু এই ৩ জন এডিট/ডিলিট/পোস্ট করতে পারবে)
+        // এখানে ৩ জন অ্যাডমিনের মোবাইল নম্বর দিন
         const ADMIN_PHONES = [
             '01754703852',
             '01700000002',
@@ -280,6 +313,22 @@
         let currentUser = null;
         let isAdmin = false;
 
+        // একবার লগইন করলে সেভ রাখার সিস্টেম
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedUser = localStorage.getItem('kjys_user');
+            if (savedUser) {
+                try {
+                    currentUser = JSON.parse(savedUser);
+                    isAdmin = checkIsAdmin(currentUser.phone);
+                    updateUserStatusBar();
+                    hideAdminElements();
+                    showApp();
+                } catch (e) {
+                    localStorage.removeItem('kjys_user');
+                }
+            }
+        });
+
         // Auth Logic
         document.getElementById('toggle-auth').addEventListener('click', function() {
             document.getElementById('login-form').classList.toggle('hidden');
@@ -289,7 +338,6 @@
 
         document.getElementById('login-form').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const name = document.getElementById('login-name').value.trim();
             const phone = normalizePhone(document.getElementById('login-phone').value.trim());
 
             try {
@@ -297,14 +345,16 @@
                     .from('members')
                     .select('*')
                     .eq('phone', phone)
+                    .limit(1)
                     .maybeSingle();
 
                 if (error) {
                     alert('সার্ভার এরর: ' + error.message);
                 } else if (!data) {
-                    alert('সদস্য খুঁজে পাওয়া যায়নি। অনুগ্রহ করে সঠিক মোবাইল নম্বর দিন।');
+                    alert('সদস্য খুঁজে পাওয়া যায়নি। অনুগ্রহ করে সঠিক মোবাইল নম্বর দিন অথবা নতুন অ্যাকাউন্ট তৈরি করুন।');
                 } else {
                     currentUser = data;
+                    localStorage.setItem('kjys_user', JSON.stringify(data));
                     isAdmin = checkIsAdmin(data.phone) || checkIsAdmin(phone);
                     updateUserStatusBar();
                     hideAdminElements();
@@ -319,9 +369,22 @@
             e.preventDefault();
             const name = document.getElementById('register-name').value.trim();
             const phone = normalizePhone(document.getElementById('register-phone').value.trim());
-            const role = document.getElementById('register-role').value;
+            const role = 'সাধারণ সদস্য'; // পদবি ফিল্ড সরানোর পর ডিফল্ট পদবি
 
             try {
+                // আগে থেকে এই নম্বরে অ্যাকাউন্ট আছে কিনা চেক করা
+                const { data: existing } = await supabaseClient
+                    .from('members')
+                    .select('*')
+                    .eq('phone', phone)
+                    .limit(1)
+                    .maybeSingle();
+
+                if (existing) {
+                    alert('এই মোবাইল নম্বর দিয়ে আগেই অ্যাকাউন্ট তৈরি করা আছে। দয়া করে লগইন করুন।');
+                    return;
+                }
+
                 const { data, error } = await supabaseClient
                     .from('members')
                     .insert([{ name, phone, role }])
@@ -332,6 +395,7 @@
                     alert('অ্যাকাউন্ট তৈরি করতে সমস্যা হয়েছে: ' + error.message);
                 } else {
                     currentUser = data;
+                    localStorage.setItem('kjys_user', JSON.stringify(data));
                     isAdmin = checkIsAdmin(phone);
                     updateUserStatusBar();
                     hideAdminElements();
@@ -366,6 +430,7 @@
         function logout() {
             currentUser = null;
             isAdmin = false;
+            localStorage.removeItem('kjys_user');
             document.getElementById('auth-container').classList.remove('hidden');
             document.getElementById('main-container').classList.add('hidden');
             document.getElementById('login-form').reset();
@@ -382,6 +447,7 @@
             if (sectionId === 'pres-sec-fund') fetchFunds('ps_fund');
             if (sectionId === 'comm-fund') fetchFunds('comm_fund');
             if (sectionId === 'sub-status') fetchSubscriptions();
+            if (sectionId === 'registration-list') fetchRegistrations();
             hideAdminElements();
         }
 
@@ -392,6 +458,7 @@
             fetchFunds('ps_fund');
             fetchFunds('comm_fund');
             fetchSubscriptions();
+            fetchRegistrations();
         }
 
         // Members
@@ -405,7 +472,7 @@
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
                         <td>${m.name}</td>
-                        <td>${m.role}</td>
+                        <td>${m.role || 'সাধারণ সদস্য'}</td>
                         <td>${m.phone}</td>
                         ${isAdmin ? `<td class="admin-only hide-on-print"><button class="btn btn-danger" onclick="deleteMember('${m.id}')">মুছুন</button></td>` : ''}
                     `;
@@ -418,7 +485,7 @@
         async function addMember() {
             if (!requireAdmin()) return;
             const name = document.getElementById('new-member-name').value.trim();
-            const role = document.getElementById('new-member-role').value.trim();
+            const role = document.getElementById('new-member-role').value.trim() || 'সাধারণ সদস্য';
             const phone = normalizePhone(document.getElementById('new-member-phone').value.trim());
 
             if (!name || !phone) return alert('নাম ও মোবাইল নম্বর দিন');
@@ -532,6 +599,56 @@
             if (!requireAdmin()) return;
             const { error } = await supabaseClient.from('subscriptions').delete().eq('id', id);
             if (!error) fetchSubscriptions();
+        }
+
+        // Registration List (অটো সিরিয়াল ১, ২, ৩...)
+        function toBanglaNumber(num) {
+            const banglaDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+            return String(num).replace(/\d/g, d => banglaDigits[d]);
+        }
+
+        async function fetchRegistrations() {
+            const { data, error } = await supabaseClient.from('registrations').select('*').order('created_at', { ascending: true });
+            if (!error && data) {
+                const tbody = document.getElementById('reg-list-body');
+                tbody.innerHTML = '';
+                let total = 0;
+                data.forEach((item, index) => {
+                    total += Number(item.amount);
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${toBanglaNumber(index + 1)}</td>
+                        <td>${item.name}</td>
+                        <td>${item.amount}</td>
+                        ${isAdmin ? `<td class="admin-only hide-on-print"><button class="btn btn-danger" onclick="deleteRegistration('${item.id}')">মুছুন</button></td>` : ''}
+                    `;
+                    tbody.appendChild(tr);
+                });
+                document.getElementById('reg-total').innerText = total;
+                hideAdminElements();
+            }
+        }
+
+        async function addRegistrationEntry() {
+            if (!requireAdmin()) return;
+            const name = document.getElementById('reg-entry-name').value.trim();
+            const amount = document.getElementById('reg-entry-amount').value;
+
+            if (!name || !amount) return alert('নাম ও টাকার পরিমাণ দিন');
+
+            const { error } = await supabaseClient.from('registrations').insert([{ name, amount: Number(amount) }]);
+            if (error) alert('নিবন্ধন যোগ করা যায়নি (Supabase-এ registrations টেবিল আছে কিনা নিশ্চিত করুন): ' + error.message);
+            else {
+                document.getElementById('reg-entry-name').value = '';
+                document.getElementById('reg-entry-amount').value = '';
+                fetchRegistrations();
+            }
+        }
+
+        async function deleteRegistration(id) {
+            if (!requireAdmin()) return;
+            const { error } = await supabaseClient.from('registrations').delete().eq('id', id);
+            if (!error) fetchRegistrations();
         }
 
         // Notice Board
