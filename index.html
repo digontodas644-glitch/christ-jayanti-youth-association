@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>খ্রিস্ট জয়ন্তী যুব সংঘ</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --secondary: #2563eb;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #1e293b;
+            --danger: #dc2626;
+            --success: #16a34a;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 15px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        .container { background-color: var(--card); width: 100%; max-width: 800px; padding: 25px; border-radius: 8px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.08); margin-top: 10px; }
+        .auth-box { max-width: 420px; text-align: center; margin-top: 40px; }
+        .logo { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid var(--secondary); margin-bottom: 20px; }
+        h2, h3, h4 { color: var(--primary); margin-top: 0; }
+        .input-group { margin-bottom: 15px; text-align: left; }
+        .input-group label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.9em; }
+        .input-group input, .input-group select { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; }
+        .btn { display: block; width: 100%; padding: 12px; background-color: var(--secondary); color: white; border: none; border-radius: 4px; font-size: 1em; font-weight: 600; cursor: pointer; margin-top: 10px; }
+        .btn-danger { background-color: var(--danger); width: auto; padding: 5px 10px; font-size: 0.85em; }
+        .toggle-link { display: block; margin-top: 15px; color: var(--secondary); cursor: pointer; font-size: 0.9em; text-decoration: underline; }
+        .hidden { display: none !important; }
+        .menu-wrapper { display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 5px; }
+        .menu-btn { padding: 8px 16px; background-color: #e2e8f0; border: none; border-radius: 20px; cursor: pointer; font-weight: 500; white-space: nowrap; }
+        .menu-btn.active { background-color: var(--primary); color: white; }
+        .notice-banner { display: block !important; text-align: center; margin-bottom: 20px; border-top: 2px solid #000; padding-bottom: 10px; padding-top: 10px; background: #fefce8; }
+        .role-badge { font-size: 0.85em; text-align: center; margin-bottom: 12px; color: #475569; }
+        @media print {
+            body { background: white; padding: 0; }
+            .container { box-shadow: none; max-width: 100%; padding: 0; }
+            .hide-on-print, .admin-form-box, .menu-wrapper, .notice-banner, .role-badge { display: none !important; }
+            .print-header { display: block !important; text-align: center; margin-bottom: 20px; border-bottom: 1px solid #000; padding-bottom: 10px; }
+        }
+        .print-header { display: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #cbd5e1; padding: 10px; text-align: left; }
+        th { background-color: #f8fafc; font-weight: 600; }
+        .total-bar { display: flex; justify-content: space-between; font-weight: bold; margin-top: 15px; padding-top: 10px; border-top: 2px solid #cbd5e1; }
+    </style>
+</head>
+<body>
+
+    <!-- Auth Section -->
+    <div id="auth-container" class="container auth-box">
+        <img src="logo.png" alt="logo" class="logo" onerror="this.style.display='none'">
+        <h2>খ্রিস্ট জয়ন্তী যুব সংঘ</h2>
+        
+        <form id="login-form">
+            <div class="input-group">
+                <label>সদস্যর নাম</label>
+                <input type="text" id="login-name" placeholder="আপনার নাম লিখুন" required>
+            </div>
+            <div class="input-group">
+                <label>মোবাইল নম্বর</label>
+                <input type="tel" id="login-phone" placeholder="01XXXXXXXXX" required>
+            </div>
+            <button type="submit" class="btn">লগইন করুন</button>
+        </form>
+
+        <form id="register-form" class="hidden">
+            <div class="input-group">
+                <label>সদস্যর নাম</label>
+                <input type="text" id="register-name" placeholder="আপনার নাম লিখুন" required>
+            </div>
+            <div class="input-group">
+                <label>মোবাইল নম্বর</label>
+                <input type="tel" id="register-phone" placeholder="01XXXXXXXXX" required>
+            </div>
+            <div class="input-group">
+                <label>পদবি নির্বাচন করুন</label>
+                <select id="register-role">
+                    <option value="সাধারণ সদস্য">সাধারণ সদস্য</option>
+                    <option value="কমিটি সদস্য">কমিটি সদস্য</option>
+                    <option value="সেক্রেটারি">সেক্রেটারি</option>
+                    <option value="প্রেসিডেন্ট">প্রেসিডেন্ট</option>
+                </select>
+            </div>
+            <button type="submit" class="btn">নতুন অ্যাকাউন্ট তৈরি করুন</button>
+        </form>
+
+        <span class="toggle-link" id="toggle-auth">নতুন অ্যাকাউন্ট তৈরি করুন</span>
+    </div>
+
+    <!-- Main Application Section -->
+    <div id="main-container" class="container hidden">
+        <h2 style="text-align: center;">খ্রিস্ট জয়ন্তী যুব সংঘ</h2>
+        <div id="user-status-bar" class="role-badge"></div>
+        
+        <div id="print-header" class="print-header">
+            <h3>খ্রিস্ট জয়ন্তী যুব সংঘ</h3>
+            <p id="print-subtitle"></p>
+        </div>
+
+        <div id="notice-banner" class="notice-banner hide-on-print">
+            <strong>বিজ্ঞপ্তি:</strong> <span id="notice-text">কোনো নতুন বিজ্ঞপ্তি নেই</span>
+        </div>
+
+        <div class="menu-wrapper hide-on-print">
+            <button class="menu-btn active" onclick="switchSection('members', this)">সদস্য তালিকা</button>
+            <button class="menu-btn" onclick="switchSection('pres-sec-fund', this)">সভাপতি/সেক্রেটারি তহবিল</button>
+            <button class="menu-btn" onclick="switchSection('comm-fund', this)">কমিটি তহবিল</button>
+            <button class="menu-btn" onclick="switchSection('sub-status', this)">চাঁদার অবস্থা</button>
+        </div>
+
+        <!-- Section 1: Members List -->
+        <div id="section-members" class="content-section">
+            <h3>সদস্য তালিকা (<span id="member-count">0</span>)</h3>
+            
+            <div class="admin-form-box hide-on-print" style="background: #f8fafc; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+                <h4>নতুন সদস্য যোগ করুন</h4>
+                <div class="input-group">
+                    <input type="text" id="new-member-name" placeholder="সদস্যর নাম">
+                </div>
+                <div class="input-group">
+                    <input type="text" id="new-member-role" placeholder="পদবি">
+                </div>
+                <div class="input-group">
+                    <input type="tel" id="new-member-phone" placeholder="মোবাইল নম্বর">
+                </div>
+                <button class="btn" onclick="addMember()">সদস্য যোগ করুন</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>নাম</th>
+                        <th>পদবি</th>
+                        <th>মোবাইল নম্বর</th>
+                        <th class="admin-only hide-on-print">অপশন</th>
+                    </tr>
+                </thead>
+                <tbody id="members-body"></tbody>
+            </table>
+        </div>
+
+        <!-- Section 2: President/Secretary Fund -->
+        <div id="section-pres-sec-fund" class="content-section hidden">
+            <h3>সভাপতি/সেক্রেটারি তহবিল</h3>
+            <button class="btn hide-on-print" onclick="downloadPDF('সভাপতি/সেক্রেটারি তহবিল')" style="width: auto; margin-bottom: 15px;">PDF ডাউনলোড করুন</button>
+
+            <div class="admin-form-box hide-on-print" style="background: #f8fafc; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+                <h4>তহবিলে লেনদেন যোগ করুন</h4>
+                <div class="input-group">
+                    <input type="text" id="ps-desc" placeholder="বিবরণ (যেমন: অনুদান / খরচ)">
+                </div>
+                <div class="input-group">
+                    <input type="number" id="ps-amount" placeholder="টাকার পরিমাণ">
+                </div>
+                <button class="btn" onclick="addFund('ps_fund')">জমা/খরচ করুন</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>বিবরণ</th>
+                        <th>তারিখ</th>
+                        <th>টাকার পরিমাণ</th>
+                        <th class="admin-only hide-on-print">অপশন</th>
+                    </tr>
+                </thead>
+                <tbody id="ps-fund-body"></tbody>
+            </table>
+            <div class="total-bar">
+                <span>মোট জমা ফান্ড:</span>
+                <span id="ps-total">0</span>
+            </div>
+        </div>
+
+        <!-- Section 3: Committee Fund -->
+        <div id="section-comm-fund" class="content-section hidden">
+            <h3>কমিটি তহবিল</h3>
+            <button class="btn hide-on-print" onclick="downloadPDF('কমিটি তহবিল')" style="width: auto; margin-bottom: 15px;">PDF ডাউনলোড করুন</button>
+
+            <div class="admin-form-box hide-on-print" style="background: #f8fafc; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+                <h4>তহবিলে লেনদেন যোগ করুন</h4>
+                <div class="input-group">
+                    <input type="text" id="cf-desc" placeholder="বিবরণ">
+                </div>
+                <div class="input-group">
+                    <input type="number" id="cf-amount" placeholder="টাকার পরিমাণ">
+                </div>
+                <button class="btn" onclick="addFund('comm_fund')">জমা/খরচ করুন</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>বিবরণ</th>
+                        <th>তারিখ</th>
+                        <th>টাকার পরিমাণ</th>
+                        <th class="admin-only hide-on-print">অপশন</th>
+                    </tr>
+                </thead>
+                <tbody id="comm-fund-body"></tbody>
+            </table>
+            <div class="total-bar">
+                <span>মোট জমা ফান্ড:</span>
+                <span id="comm-total">0</span>
+            </div>
+        </div>
+
+        <!-- Section 4: Subscription Status -->
+        <div id="section-sub-status" class="content-section hidden">
+            <h3>চাঁদার অবস্থা</h3>
+            <button class="btn hide-on-print" onclick="downloadPDF('চাঁদার অবস্থা')" style="width: auto; margin-bottom: 15px;">PDF ডাউনলোড করুন</button>
+
+            <div class="admin-form-box hide-on-print" style="background: #f8fafc; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+                <h4>চাঁদা আপডেট করুন</h4>
+                <div class="input-group">
+                    <input type="text" id="sub-name" placeholder="সদস্যর নাম">
+                </div>
+                <div class="input-group">
+                    <input type="number" id="sub-amount" placeholder="চাঁদার পরিমাণ">
+                </div>
+                <button class="btn" onclick="addSubscription()">চাঁদা জমা দিন</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>নাম</th>
+                        <th>মাস</th>
+                        <th>টাকার পরিমাণ</th>
+                        <th class="admin-only hide-on-print">অপশন</th>
+                    </tr>
+                </thead>
+                <tbody id="sub-body"></tbody>
+            </table>
+            <div class="total-bar">
+                <span>মোট চাঁদা:</span>
+                <span id="sub-total">0</span>
+            </div>
+        </div>
+
+        <!-- Notice Board Admin Control -->
+        <div class="admin-form-box hide-on-print" style="background: #fff1f2; padding: 15px; border-radius: 4px; margin-top: 30px; border: 1px solid #fecdd3;">
+            <h4>বিজ্ঞপ্তি আপডেট (অ্যাডমিন)</h4>
+            <div class="input-group">
+                <input type="text" id="new-notice" placeholder="নতুন বিজ্ঞপ্তি লিখুন">
+            </div>
+            <button class="btn" onclick="updateNotice()">বিজ্ঞপ্তি প্রকাশ করুন</button>
+        </div>
+
+        <button class="btn hide-on-print" style="background-color: #64748b; margin-top: 20px;" onclick="logout()">লগআউট</button>
+    </div>
+
+    <!-- Script Section -->
+    <script>
+        const SUPABASE_URL = 'https://ajrfuwzewvpqpyufoetm.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_MO-v1PRyeAWWkKbsn4NCbA_vXMdAF2o';
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+        // এখানে ৩ জন অ্যাডমিনের মোবাইল নম্বর দিন (শুধু এই ৩ জন এডিট/ডিলিট/পোস্ট করতে পারবে)
+        const ADMIN_PHONES = [
+            '01754703852',
+            '01700000002',
+            '01700000003'
+        ];
+
+        function normalizePhone(phone) {
+            let digits = String(phone || '').replace(/\D/g, '');
+            if (digits.startsWith('880')) digits = digits.slice(2);
+            if (digits.length === 10 && digits.startsWith('1')) digits = '0' + digits;
+            return digits;
+        }
+
+        function checkIsAdmin(phone) {
+            const normalized = normalizePhone(phone);
+            if (!normalized) return false;
+            return ADMIN_PHONES.some(p => normalizePhone(p) === normalized);
+        }
+
+        function requireAdmin() {
+            if (!isAdmin) {
+                alert('শুধুমাত্র নির্ধারিত ৩ জন অ্যাডমিন এই কাজটি করতে পারবেন।');
+                return false;
+            }
+            return true;
+        }
+
+        let currentUser = null;
+        let isAdmin = false;
+
+        // Auth Logic
+        document.getElementById('toggle-auth').addEventListener('click', function() {
+            document.getElementById('login-form').classList.toggle('hidden');
+            document.getElementById('register-form').classList.toggle('hidden');
+            this.innerText = this.innerText === 'নতুন অ্যাকাউন্ট তৈরি করুন' ? 'লগইন পেজে ফিরে যান' : 'নতুন অ্যাকাউন্ট তৈরি করুন';
+        });
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('login-name').value.trim();
+            const phone = normalizePhone(document.getElementById('login-phone').value.trim());
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('members')
+                    .select('*')
+                    .eq('phone', phone)
+                    .maybeSingle();
+
+                if (error) {
+                    alert('সার্ভার এরর: ' + error.message);
+                } else if (!data) {
+                    alert('সদস্য খুঁজে পাওয়া যায়নি। অনুগ্রহ করে সঠিক মোবাইল নম্বর দিন।');
+                } else {
+                    currentUser = data;
+                    isAdmin = checkIsAdmin(data.phone) || checkIsAdmin(phone);
+                    updateUserStatusBar();
+                    hideAdminElements();
+                    showApp();
+                }
+            } catch (err) {
+                alert('ইন্টারনেট বা সার্ভার সংযোগে সমস্যা হচ্ছে: ' + err.message);
+            }
+        });
+
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('register-name').value.trim();
+            const phone = normalizePhone(document.getElementById('register-phone').value.trim());
+            const role = document.getElementById('register-role').value;
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('members')
+                    .insert([{ name, phone, role }])
+                    .select()
+                    .single();
+
+                if (error) {
+                    alert('অ্যাকাউন্ট তৈরি করতে সমস্যা হয়েছে: ' + error.message);
+                } else {
+                    currentUser = data;
+                    isAdmin = checkIsAdmin(phone);
+                    updateUserStatusBar();
+                    hideAdminElements();
+                    showApp();
+                }
+            } catch (err) {
+                alert('ইন্টারনেট বা সার্ভার সংযোগে সমস্যা হচ্ছে: ' + err.message);
+            }
+        });
+
+        function updateUserStatusBar() {
+            const bar = document.getElementById('user-status-bar');
+            if (!currentUser) return;
+            const modeText = isAdmin ? 'অ্যাডমিন কন্ট্রোল (সম্পূর্ণ এডিট ও ডিলিট)' : 'সাধারণ সদস্য (শুধু দেখা যাবে)';
+            bar.innerText = `${currentUser.name} (${currentUser.phone}) — ${modeText}`;
+        }
+
+        function hideAdminElements() {
+            if (!isAdmin) {
+                document.querySelectorAll('.admin-only, .admin-form-box').forEach(el => el.classList.add('hidden'));
+            } else {
+                document.querySelectorAll('.admin-only, .admin-form-box').forEach(el => el.classList.remove('hidden'));
+            }
+        }
+
+        function showApp() {
+            document.getElementById('auth-container').classList.add('hidden');
+            document.getElementById('main-container').classList.remove('hidden');
+            fetchData();
+        }
+
+        function logout() {
+            currentUser = null;
+            isAdmin = false;
+            document.getElementById('auth-container').classList.remove('hidden');
+            document.getElementById('main-container').classList.add('hidden');
+            document.getElementById('login-form').reset();
+        }
+
+        // Navigation
+        function switchSection(sectionId, btnEl) {
+            document.querySelectorAll('.content-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById('section-' + sectionId).classList.remove('hidden');
+
+            document.querySelectorAll('.menu-btn').forEach(btn => btn.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+
+            if (sectionId === 'pres-sec-fund') fetchFunds('ps_fund');
+            if (sectionId === 'comm-fund') fetchFunds('comm_fund');
+            if (sectionId === 'sub-status') fetchSubscriptions();
+            hideAdminElements();
+        }
+
+        // Data Fetching & Rendering
+        async function fetchData() {
+            fetchMembers();
+            fetchNotice();
+            fetchFunds('ps_fund');
+            fetchFunds('comm_fund');
+            fetchSubscriptions();
+        }
+
+        // Members
+        async function fetchMembers() {
+            const { data, error } = await supabaseClient.from('members').select('*');
+            if (!error && data) {
+                document.getElementById('member-count').innerText = data.length;
+                const tbody = document.getElementById('members-body');
+                tbody.innerHTML = '';
+                data.forEach(m => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${m.name}</td>
+                        <td>${m.role}</td>
+                        <td>${m.phone}</td>
+                        ${isAdmin ? `<td class="admin-only hide-on-print"><button class="btn btn-danger" onclick="deleteMember('${m.id}')">মুছুন</button></td>` : ''}
+                    `;
+                    tbody.appendChild(tr);
+                });
+                hideAdminElements();
+            }
+        }
+
+        async function addMember() {
+            if (!requireAdmin()) return;
+            const name = document.getElementById('new-member-name').value.trim();
+            const role = document.getElementById('new-member-role').value.trim();
+            const phone = normalizePhone(document.getElementById('new-member-phone').value.trim());
+
+            if (!name || !phone) return alert('নাম ও মোবাইল নম্বর দিন');
+
+            const { error } = await supabaseClient.from('members').insert([{ name, role, phone }]);
+            if (error) alert('যোগ করা যায়নি: ' + error.message);
+            else {
+                document.getElementById('new-member-name').value = '';
+                document.getElementById('new-member-role').value = '';
+                document.getElementById('new-member-phone').value = '';
+                fetchMembers();
+            }
+        }
+
+        async function deleteMember(id) {
+            if (!requireAdmin()) return;
+            if (!confirm('সদস্য মুছে ফেলতে চান?')) return;
+            const { error } = await supabaseClient.from('members').delete().eq('id', id);
+            if (error) alert('মুছা যায়নি: ' + error.message);
+            else fetchMembers();
+        }
+
+        // Funds
+        async function fetchFunds(table) {
+            const { data, error } = await supabaseClient.from(table).select('*').order('created_at', { ascending: false });
+            if (!error && data) {
+                const tbody = document.getElementById(table === 'ps_fund' ? 'ps-fund-body' : 'comm-fund-body');
+                tbody.innerHTML = '';
+                let total = 0;
+                data.forEach(item => {
+                    total += Number(item.amount);
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${item.description}</td>
+                        <td>${new Date(item.created_at).toLocaleDateString('bn-BD')}</td>
+                        <td>${item.amount}</td>
+                        ${isAdmin ? `<td class="admin-only hide-on-print"><button class="btn btn-danger" onclick="deleteFund('${table}', '${item.id}')">মুছুন</button></td>` : ''}
+                    `;
+                    tbody.appendChild(tr);
+                });
+                document.getElementById(table === 'ps_fund' ? 'ps-total' : 'comm-total').innerText = total;
+                hideAdminElements();
+            }
+        }
+
+        async function addFund(table) {
+            if (!requireAdmin()) return;
+            const desc = document.getElementById(table === 'ps_fund' ? 'ps-desc' : 'cf-desc').value.trim();
+            const amount = document.getElementById(table === 'ps_fund' ? 'ps-amount' : 'cf-amount').value;
+
+            if (!desc || !amount) return alert('সব তথ্য পূরণ করুন');
+
+            const { error } = await supabaseClient.from(table).insert([{ description: desc, amount: Number(amount) }]);
+            if (error) alert('যোগ করা যায়নি: ' + error.message);
+            else {
+                document.getElementById(table === 'ps_fund' ? 'ps-desc' : 'cf-desc').value = '';
+                document.getElementById(table === 'ps_fund' ? 'ps-amount' : 'cf-amount').value = '';
+                fetchFunds(table);
+            }
+        }
+
+        async function deleteFund(table, id) {
+            if (!requireAdmin()) return;
+            const { error } = await supabaseClient.from(table).delete().eq('id', id);
+            if (!error) fetchFunds(table);
+        }
+
+        // Subscriptions
+        async function fetchSubscriptions() {
+            const { data, error } = await supabaseClient.from('subscriptions').select('*').order('created_at', { ascending: false });
+            if (!error && data) {
+                const tbody = document.getElementById('sub-body');
+                tbody.innerHTML = '';
+                let total = 0;
+                data.forEach(item => {
+                    total += Number(item.amount);
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${item.member_name}</td>
+                        <td>${item.month}</td>
+                        <td>${item.amount}</td>
+                        ${isAdmin ? `<td class="admin-only hide-on-print"><button class="btn btn-danger" onclick="deleteSubscription('${item.id}')">মুছুন</button></td>` : ''}
+                    `;
+                    tbody.appendChild(tr);
+                });
+                document.getElementById('sub-total').innerText = total;
+                hideAdminElements();
+            }
+        }
+
+        async function addSubscription() {
+            if (!requireAdmin()) return;
+            const name = document.getElementById('sub-name').value.trim();
+            const amount = document.getElementById('sub-amount').value;
+
+            if (!name || !amount) return alert('তথ্য পূরণ করুন');
+
+            const months = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+            const currentMonth = months[new Date().getMonth()];
+
+            const { error } = await supabaseClient.from('subscriptions').insert([{ member_name: name, month: currentMonth, amount: Number(amount) }]);
+            if (error) alert('চাঁদা নেওয়া যায়নি: ' + error.message);
+            else {
+                document.getElementById('sub-name').value = '';
+                document.getElementById('sub-amount').value = '';
+                fetchSubscriptions();
+            }
+        }
+
+        async function deleteSubscription(id) {
+            if (!requireAdmin()) return;
+            const { error } = await supabaseClient.from('subscriptions').delete().eq('id', id);
+            if (!error) fetchSubscriptions();
+        }
+
+        // Notice Board
+        async function fetchNotice() {
+            const { data, error } = await supabaseClient.from('notices').select('*').order('created_at', { ascending: false }).limit(1).maybeSingle();
+            if (!error && data) {
+                document.getElementById('notice-text').innerText = data.text;
+            }
+        }
+
+        async function updateNotice() {
+            if (!requireAdmin()) return;
+            const text = document.getElementById('new-notice').value.trim();
+            if (!text) return alert('বিজ্ঞপ্তি লিখুন');
+
+            const { error } = await supabaseClient.from('notices').insert([{ text }]);
+            if (error) alert('বিজ্ঞপ্তি প্রকাশ করা যায়নি: ' + error.message);
+            else {
+                document.getElementById('new-notice').value = '';
+                fetchNotice();
+            }
+        }
+
+        // PDF Generation function
+        function downloadPDF(title) {
+            document.getElementById('print-subtitle').innerText = title + ' - হিসাব বিবরণী';
+            window.print();
+        }
+
+        // Realtime Updates
+        if (supabaseClient) {
+            supabaseClient.channel('members:realtime')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => {
+                    fetchMembers();
+                })
+                .subscribe();
+        }
+    </script>
+</body>
+</html>
